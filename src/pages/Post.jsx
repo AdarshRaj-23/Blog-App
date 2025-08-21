@@ -12,7 +12,7 @@ export default function Post() {
 
     const userData = useSelector((state) => state.auth.userData);
 
-    const isAuthor = post && userData ? post.userId === userData.$id : false;
+    const isAuthor = post && userData ? (post.userid ?? post.userId) === userData.$id : false;
 
     useEffect(() => {
         if (slug) {
@@ -33,23 +33,32 @@ export default function Post() {
     };
 
     return post ? (
-        <div className="py-8">
+        <div className="py-8 bg-gray-100">
             <Container>
-                <div className="w-full flex justify-center mb-4 relative border rounded-xl p-2">
+                <div className="w-full flex justify-center mb-4 relative rounded-xl p-2 shadow-none hover:shadow-lg transition-shadow">
                     <img
-                        src={appwriteService.getFilePreview(post.featuredImage)}
+                        src={appwriteService.getFileView(post.featuredImage)}
                         alt={post.title}
                         className="rounded-xl"
+                        onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            const previewUrl = appwriteService.getFilePreview(post.featuredImage);
+                            if (previewUrl && e.currentTarget.src !== String(previewUrl)) {
+                                e.currentTarget.src = String(previewUrl);
+                            } else {
+                                e.currentTarget.src = '/vite.svg';
+                            }
+                        }}
                     />
 
                     {isAuthor && (
                         <div className="absolute right-6 top-6">
                             <Link to={`/edit-post/${post.$id}`}>
-                                <Button bgColor="bg-green-500" className="mr-3">
+                                <Button className="mr-3">
                                     Edit
                                 </Button>
                             </Link>
-                            <Button bgColor="bg-red-500" onClick={deletePost}>
+                            <Button onClick={deletePost}>
                                 Delete
                             </Button>
                         </div>

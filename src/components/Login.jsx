@@ -71,7 +71,7 @@ function Login() {
                 />
                 <Button
                 type="submit"
-                className="w-full"
+                className="w-full bg-[#3D3D3D] text-white cursor-pointer px-6 py-2 rounded-lg font-semibold shadow-md active:scale-95 transition"
                 >Sign in</Button>
             </div>
         </form>

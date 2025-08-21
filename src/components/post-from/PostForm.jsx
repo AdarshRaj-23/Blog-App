@@ -24,6 +24,7 @@ export default function PostForm({ post }) {
 
             if (file) {
                 appwriteService.deleteFile(post.featuredImage);
+                await appwriteService.makeFilePublic(file.$id);
             }
 
             const dbPost = await appwriteService.updatePost(post.$id, {
@@ -35,12 +36,25 @@ export default function PostForm({ post }) {
                 navigate(`/post/${dbPost.$id}`);
             }
         } else {
+            // ensure unique slug to avoid 409 on document ID without throwing 404 errors
+            const baseSlug = data.slug;
+            let uniqueSlug = baseSlug;
+            let suffix = 1;
+            // eslint-disable-next-line no-await-in-loop
+            while (await appwriteService.documentExistsById(uniqueSlug)) {
+                uniqueSlug = `${baseSlug}-${suffix++}`;
+                if (suffix > 50) break;
+            }
+            setValue("slug", uniqueSlug, { shouldValidate: true });
+            data.slug = uniqueSlug;
+
             const file = await appwriteService.uploadFile(data.image[0]);
 
             if (file) {
                 const fileId = file.$id;
+                await appwriteService.makeFilePublic(fileId);
                 data.featuredImage = fileId;
-                const dbPost = await appwriteService.createPost({ ...data, userId: userData.$id });
+                const dbPost = await appwriteService.createPost({ ...data, userid: userData.$id });
 
                 if (dbPost) {
                     navigate(`/post/${dbPost.$id}`);
@@ -113,7 +127,7 @@ export default function PostForm({ post }) {
                     className="mb-4"
                     {...register("status", { required: true })}
                 />
-                <Button type="submit" bgColor={post ? "bg-green-500" : undefined} className="w-full">
+                <Button type="submit" className="w-full bg-[#3D3D3D] text-white cursor-pointer px-6 py-2 rounded-lg font-semibold shadow-md active:scale-95 transition">
                     {post ? "Update" : "Submit"}
                 </Button>
             </div>

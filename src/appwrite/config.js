@@ -1,5 +1,5 @@
 import conf from '../conf/conf.js';
-import { Client, ID, Databases, Storage, Query } from "appwrite";
+import { Client, ID, Databases, Storage, Query, Permission, Role } from "appwrite";
 
 export class Service{
     client = new Client();
@@ -14,7 +14,7 @@ export class Service{
         this.bucket = new Storage(this.client);
     }
 
-    async createPost({title, slug, content, featuredImage, status, userId}){
+    async createPost({title, slug, content, featuredImage, status, userId, userid}){
         try {
             return await this.databases.createDocument(
                 conf.appwriteDatabaseId,
@@ -25,7 +25,7 @@ export class Service{
                     content,
                     featuredImage,
                     status,
-                    userId,
+                    userid: userid ?? userId,
                 }
             )
         } catch (error) {
@@ -76,8 +76,26 @@ export class Service{
             
             )
         } catch (error) {
-            console.log("Appwrite serive :: getPost :: error", error);
-            return false
+            if (error && (error.code === 404 || error.response?.status === 404)) {
+                // Document not found (expected in some flows like slug uniqueness checks)
+                return null;
+            }
+            console.warn("Appwrite service :: getPost :: unexpected error", error);
+            return null;
+        }
+    }
+
+    async documentExistsById(id){
+        try {
+            const result = await this.databases.listDocuments(
+                conf.appwriteDatabaseId,
+                conf.appwriteCollectionId,
+                [Query.equal('$id', id)]
+            );
+            return (result?.total ?? 0) > 0;
+        } catch (error) {
+            console.warn("Appwrite service :: documentExistsById :: unexpected error", error);
+            return false;
         }
     }
 
@@ -103,7 +121,10 @@ export class Service{
             return await this.bucket.createFile(
                 conf.appwriteBucketId,
                 ID.unique(),
-                file
+                file,
+                [
+                    Permission.read(Role.any())
+                ]
             )
         } catch (error) {
             console.log("Appwrite serive :: uploadFile :: error", error);
@@ -125,10 +146,44 @@ export class Service{
     }
 
     getFilePreview(fileId){
-        return this.bucket.getFilePreview(
+        const url = this.bucket.getFilePreview(
             conf.appwriteBucketId,
             fileId
-        )
+        );
+        return typeof url === 'string' ? url : url?.href ?? String(url);
+    }
+
+    getFileView(fileId){
+        const url = this.bucket.getFileView(
+            conf.appwriteBucketId,
+            fileId
+        );
+        return typeof url === 'string' ? url : url?.href ?? String(url);
+    }
+
+    async makeFilePublic(fileId){
+        try {
+            const file = await this.bucket.getFile(
+                conf.appwriteBucketId,
+                fileId
+            );
+            const name = (file && typeof file.name === 'string' && file.name.length > 0)
+                ? file.name
+                : String(fileId);
+            const existingPermissions = Array.isArray(file?.permissions) ? file.permissions : [];
+            const ensurePublicRead = Permission.read(Role.any());
+            const nextPermissions = Array.from(new Set([ ...existingPermissions, ensurePublicRead ]));
+
+            return await this.bucket.updateFile(
+                conf.appwriteBucketId,
+                fileId,
+                name,
+                nextPermissions
+            );
+        } catch (error) {
+            console.log("Appwrite service :: makeFilePublic :: error", error);
+            return false
+        }
     }
 }
 

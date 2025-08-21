@@ -74,7 +74,7 @@ function Signup() {
                         {...register("password", {
                             required: true,})}
                         />
-                        <Button type="submit" className="w-full">
+                        <Button type="submit" className="w-full bg-[#3D3D3D] text-white cursor-pointer px-6 py-2 rounded-lg font-semibold shadow-md active:scale-95 transition">
                             Create Account
                         </Button>
                     </div>

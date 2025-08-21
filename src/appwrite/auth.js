@@ -30,7 +30,13 @@ export class AuthService {
 
     async login({email, password}) {
         try {
-            return await this.account.createEmailSession(email, password);
+            if (typeof this.account.createEmailPasswordSession === 'function') {
+                return await this.account.createEmailPasswordSession(email, password)
+            }
+            if (typeof this.account.createEmailSession === 'function') {
+                return await this.account.createEmailSession(email, password)
+            }
+            throw new Error('Appwrite SDK: No email session method found on Account. Please check SDK version.');
         } catch (error) {
             throw error;
         }
